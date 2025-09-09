@@ -1,0 +1,89 @@
+import { FastifyInstance } from 'fastify';
+import { authorService, CreateAuthorInput } from '../services/authorService';
+import { authorSchema } from '../validation';
+
+export default async function authorRoutes(fastify: FastifyInstance) {
+  // Get all authors
+  fastify.get('/', async (request, reply) => {
+    try {
+      const authors = await authorService.findAll();
+      return authors;
+    } catch (error) {
+      reply.status(500).send({ error: 'Internal server error' });
+    }
+  });
+
+  // Get author by ID
+  fastify.get('/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const authorId = parseInt(id);
+
+    if (isNaN(authorId)) {
+      return reply.status(400).send({ error: 'Invalid author ID' });
+    }
+
+    const author = await authorService.findOne(authorId);
+    if (!author) {
+      return reply.status(404).send({ error: 'Author not found' });
+    }
+
+    return author;
+  });
+
+  // Create author
+  fastify.post('/', async (request, reply) => {
+    try {
+      const validatedData = authorSchema.parse(request.body);
+      const author = await authorService.create(validatedData);
+      return reply.status(201).send(author);
+    } catch (error) {
+      if (error instanceof Error) {
+        return reply.status(400).send({ error: error.message });
+      }
+      reply.status(500).send({ error: 'Internal server error' });
+    }
+  });
+
+  // Update author
+  fastify.put('/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const authorId = parseInt(id);
+
+    if (isNaN(authorId)) {
+      return reply.status(400).send({ error: 'Invalid author ID' });
+    }
+
+    try {
+      const validatedData = authorSchema.partial().parse(request.body);
+      const author = await authorService.update(authorId, validatedData);
+      
+      if (!author) {
+        return reply.status(404).send({ error: 'Author not found' });
+      }
+
+      return author;
+    } catch (error) {
+      if (error instanceof Error) {
+        return reply.status(400).send({ error: error.message });
+      }
+      reply.status(500).send({ error: 'Internal server error' });
+    }
+  });
+
+  // Delete author
+  fastify.delete('/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const authorId = parseInt(id);
+
+    if (isNaN(authorId)) {
+      return reply.status(400).send({ error: 'Invalid author ID' });
+    }
+
+    const author = await authorService.delete(authorId);
+    if (!author) {
+      return reply.status(404).send({ error: 'Author not found' });
+    }
+
+    return { message: 'Author deleted successfully' };
+  });
+}
